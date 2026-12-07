@@ -1,0 +1,317 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Neon Dodge Game</title>
+
+<style>
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+    }
+
+    body {
+        background: #080818;
+        color: white;
+        font-family: Arial, sans-serif;
+        text-align: center;
+        padding: 20px;
+    }
+
+    h1 {
+        color: #00ffff;
+        margin: 15px;
+        text-shadow: 0 0 15px cyan;
+    }
+
+    .game-info {
+        display: flex;
+        justify-content: center;
+        gap: 30px;
+        margin: 15px;
+        font-size: 18px;
+    }
+
+    canvas {
+        background: #11112b;
+        border: 3px solid #00ffff;
+        border-radius: 12px;
+        box-shadow: 0 0 25px #00ffff55;
+        max-width: 100%;
+    }
+
+    button {
+        background: #00ffff;
+        color: #080818;
+        border: none;
+        padding: 12px 25px;
+        margin: 15px;
+        border-radius: 8px;
+        font-size: 16px;
+        font-weight: bold;
+        cursor: pointer;
+    }
+
+    button:hover {
+        background: #ffffff;
+    }
+
+    p {
+        color: #aaa;
+        margin: 10px;
+    }
+</style>
+</head>
+
+<body>
+
+<h1>⚡ AMITABH DODGE ⚡</h1>
+
+<div class="game-info">
+    <div>Score: <span id="score">0</span></div>
+    <div>Lives: <span id="lives">3</span></div>
+</div>
+
+<canvas id="game" width="400" height="500"></canvas>
+
+<br>
+
+<button onclick="startGame()">START / RESTART</button>
+
+<p>Use ← → arrow keys or A / D to move</p>
+<p>Collect ⭐ stars and avoid 🔴 enemy blocks!</p>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const loseSound = new Audio("lose.mp3");
+loseSound.volume = 0.7;
+
+
+const playerImage = new Image();
+playerImage.src = "player.png";
+
+const enemyImage = new Image();
+enemyImage.src = "enemy.png";
+
+const starImage = new Image();
+starImage.src = "star.png";
+
+
+const scoreText = document.getElementById("score");
+const livesText = document.getElementById("lives");
+
+let player;
+let enemies;
+let stars;
+let score;
+let lives;
+let gameOver;
+let keys = {};
+let frame;
+let animationId;
+
+function startGame() {
+    cancelAnimationFrame(animationId);
+
+    player = {
+        x: 180,
+        y: 440,
+        width: 40,
+        height: 40,
+        speed: 6
+    };
+
+    enemies = [];
+    stars = [];
+    score = 0;
+    lives = 3;
+    frame = 0;
+    gameOver = false;
+
+    scoreText.textContent = score;
+    livesText.textContent = lives;
+
+    update();
+}
+
+document.addEventListener("keydown", function(e) {
+    if (["ArrowLeft", "ArrowRight", " "].includes(e.key)) {
+        e.preventDefault();
+    }
+    keys[e.key] = true;
+});
+
+document.addEventListener("keyup", function(e) {
+    keys[e.key] = false;
+});
+
+
+function drawPlayer() {
+    if (playerImage.complete && playerImage.naturalWidth > 0) {
+        ctx.drawImage(
+            playerImage,
+            player.x,
+            player.y,
+            player.width,
+            player.height
+        );
+    }
+}
+
+
+
+function drawEnemies() {
+    enemies.forEach(enemy => {
+        if (enemyImage.complete && enemyImage.naturalWidth > 0) {
+            ctx.drawImage(
+                enemyImage,
+                enemy.x,
+                enemy.y,
+                enemy.width,
+                enemy.height
+            );
+        }
+    });
+}
+
+
+function drawStars() {
+    ctx.font = "25px Arial";
+
+    stars.forEach(star => {
+        ctx.fillText("💩", star.x, star.y);
+    });
+}
+
+function collision(a, b) {
+    return (
+        a.x < b.x + b.width &&
+        a.x + a.width > b.x &&
+        a.y < b.y + b.height &&
+        a.y + a.height > b.y
+    );
+}
+
+function update() {
+    if (gameOver) return;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Move player
+    if (keys["ArrowLeft"] || keys["a"] || keys["A"]) {
+        player.x -= player.speed;
+    }
+
+    if (keys["ArrowRight"] || keys["d"] || keys["D"]) {
+        player.x += player.speed;
+    }
+
+    // Keep player inside the screen
+    player.x = Math.max(
+        0,
+        Math.min(canvas.width - player.width, player.x)
+    );
+
+    // Create enemies
+    frame++;
+
+    if (frame % 45 === 0) {
+        enemies.push({
+            x: Math.random() * 360,
+            y: -30,
+            width: 30,
+            height: 30,
+            speed: 3 + Math.min(score / 100, 5)
+        });
+    }
+
+    // Create stars
+    if (frame % 100 === 0) {
+        stars.push({
+            x: Math.random() * 370,
+            y: -20,
+            width: 25,
+            height: 25
+        });
+    }
+
+    // Move enemies
+    enemies.forEach(enemy => {
+        enemy.y += enemy.speed;
+
+        
+if (collision(player, enemy)) {
+    lives--;
+    livesText.textContent = lives;
+
+    // Play losing-life sound
+    loseSound.currentTime = 0;
+    loseSound.play().catch(error => {
+        console.log("Audio could not play:", error);
+    });
+
+    enemy.y = 600;
+}
+
+    });
+
+    // Move stars
+    stars.forEach(star => {
+        star.y += 3;
+
+        if (collision(player, {
+            x: star.x,
+            y: star.y - 20,
+            width: star.width,
+            height: star.height
+        })) {
+            score += 10;
+            scoreText.textContent = score;
+            star.y = 600;
+        }
+    });
+
+    // Remove objects outside screen
+    enemies = enemies.filter(e => e.y < 550);
+    stars = stars.filter(s => s.y < 550);
+
+    drawStars();
+    drawEnemies();
+    drawPlayer();
+
+    // Check game over
+    if (lives <= 0) {
+        gameOver = true;
+
+        ctx.fillStyle = "white";
+        ctx.textAlign = "center";
+        ctx.font = "bold 35px Arial";
+        ctx.fillText("GAME OVER!", 200, 230);
+
+        ctx.font = "20px Arial";
+        ctx.fillText("Final Score: " + score, 200, 270);
+        ctx.textAlign = "left";
+
+        return;
+    }
+
+    animationId = requestAnimationFrame(update);
+}
+
+// Start with a ready-to-play screen
+ctx.fillStyle = "#00ffff";
+ctx.textAlign = "center";
+ctx.font = "bold 25px Arial";
+ctx.fillText("READY TO PLAY?", 200, 230);
+ctx.font = "16px Arial";
+ctx.fillText("Press START / RESTART", 200, 270);
+ctx.textAlign = "left";
+
+</script>
+
+</body>
+</html>
